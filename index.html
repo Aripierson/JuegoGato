@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Michi-Gato (Gato con Patitas y Caritas)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Inter para un diseño tierno y moderno -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome para iconos de interfaz -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1e1b4b 0%, #311042 50%, #4c1d95 100%);
+            min-height: 100vh;
+        }
+        .title-font {
+            font-family: 'Fredoka', sans-serif;
+        }
+        /* Efecto de cristal flotante (Glassmorphism) */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .glass-btn {
+            background: rgba(168, 85, 247, 0.2);
+            border: 1.5px solid rgba(168, 85, 247, 0.4);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .glass-btn:hover {
+            background: rgba(168, 85, 247, 0.4);
+            border-color: rgba(216, 180, 254, 0.8);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -10px rgba(168, 85, 247, 0.6);
+        }
+        .glass-btn:active {
+            transform: translateY(1px);
+        }
+        /* Estilos del Tablero de Gato */
+        .grid-cell {
+            background: rgba(88, 28, 135, 0.25);
+            border: 2px solid rgba(168, 85, 247, 0.3);
+            transition: all 0.25s ease-in-out;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+        .grid-cell:hover {
+            background: rgba(88, 28, 135, 0.45);
+            border-color: rgba(192, 132, 252, 0.8);
+            box-shadow: inset 0 0 15px rgba(168, 85, 247, 0.3);
+        }
+        /* Animación para el símbolo colocado */
+        .symbol-appear {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0) rotate(-15deg); opacity: 0; }
+            70% { transform: scale(1.1) rotate(5deg); }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        /* Línea ganadora animada */
+        .win-glow {
+            animation: pulseGlow 1.5s infinite alternate;
+            background: rgba(216, 180, 254, 0.4) !important;
+            border-color: #f472b6 !important;
+        }
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 5px rgba(244, 114, 182, 0.5), inset 0 0 10px rgba(244, 114, 182, 0.3); }
+            100% { box-shadow: 0 0 20px rgba(244, 114, 182, 0.9), inset 0 0 20px rgba(244, 114, 182, 0.6); }
+        }
+        /* Custom Scrollbar para el historial de jugadas */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.02);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(168, 85, 247, 0.4);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(168, 85, 247, 0.6);
+        }
+    </style>
+</head>
+<body class="text-purple-100 flex flex-col min-height-screen justify-between p-4 md:p-6 overflow-x-hidden">
+
+    <!-- Definición de Plantillas SVG reutilizables para optimizar el rendimiento y escalado -->
+    <svg class="hidden">
+        <defs>
+            <!-- Símbolo X: Patita de Gato Rosada/Morada -->
+            <g id="svg-paw">
+                <svg viewBox="0 0 100 100" width="100%" height="100%">
+                    <!-- Cojinete principal inferior -->
+                    <path d="M 30 75 C 30 60, 40 50, 50 50 C 60 50, 70 60, 70 75 C 70 88, 62 92, 50 92 C 38 92, 30 88, 30 75 Z" 
+                          fill="#f472b6" filter="drop-shadow(0px 3px 2px rgba(0,0,0,0.3))"/>
+                    <!-- Dedito izquierdo -->
+                    <circle cx="23" cy="45" r="11" fill="#f472b6" filter="drop-shadow(0px 2px 2px rgba(0,0,0,0.2))"/>
+                    <!-- Dedito centro-izquierdo -->
+                    <circle cx="41" cy="28" r="12" fill="#f472b6" filter="drop-shadow(0px 2px 2px rgba(0,0,0,0.2))"/>
+                    <!-- Dedito centro-derecho -->
+                    <circle cx="61" cy="28" r="12" fill="#f472b6" filter="drop-shadow(0px 2px 2px rgba(0,0,0,0.2))"/>
+                    <!-- Dedito derecho -->
+                    <circle cx="78" cy="45" r="11" fill="#f472b6" filter="drop-shadow(0px 2px 2px rgba(0,0,0,0.2))"/>
+                    <!-- Garritas sutiles superiores (opcionales, en tono más claro para contraste) -->
+                    <path d="M 23 30 Q 21 24 24 24 Q 27 24 23 30 Z" fill="#fbcfe8" opacity="0.8" />
+                    <path d="M 41 12 Q 39 5 42 5 Q 45 5 41 12 Z" fill="#fbcfe8" opacity="0.8"/>
+                    <path d="M 61 12 Q 59 5 62 5 Q 65 5 61 12 Z" fill="#fbcfe8" opacity="0.8"/>
+                    <path d="M 78 30 Q 76 24 79 24 Q 82 24 78 30 Z" fill="#fbcfe8" opacity="0.8"/>
+                    <!-- Centro del cojinete (Detalle adorable de corazón o huella pequeña) -->
+                    <path d="M 45 74 C 45 70, 48 67, 50 67 C 52 67, 55 70, 55 74 C 55 78, 52 82, 50 82 C 48 82, 45 78, 45 74 Z" fill="#fbcfe8" opacity="0.9"/>
+                </svg>
+            </g>
+            
+            <!-- Símbolo O: Carita de Gato con orejas y bigotes -->
+            <g id="svg-face">
+                <svg viewBox="0 0 100 100" width="100%" height="100%">
+                    <!-- Oreja izquierda -->
+                    <polygon points="12,45 25,12 45,35" fill="#a78bfa" stroke="#f472b6" stroke-width="2"/>
+                    <polygon points="18,40 26,20 38,33" fill="#f472b6"/>
+                    <!-- Oreja derecha -->
+                    <polygon points="88,45 75,12 55,35" fill="#a78bfa" stroke="#f472b6" stroke-width="2"/>
+                    <polygon points="82,40 74,20 62,33" fill="#f472b6"/>
+                    <!-- Cabeza/Cara principal -->
+                    <ellipse cx="50" cy="55" rx="38" ry="32" fill="#a78bfa" stroke="#e9d5ff" stroke-width="2" filter="drop-shadow(0px 3px 3px rgba(0,0,0,0.3))"/>
+                    <!-- Ojo izquierdo -->
+                    <circle cx="36" cy="48" r="4.5" fill="#1e1b4b"/>
+                    <!-- Brillo de ojo izquierdo -->
+                    <circle cx="37.5" cy="46" r="1.5" fill="#ffffff"/>
+                    <!-- Ojo derecho -->
+                    <circle cx="64" cy="48" r="4.5" fill="#1e1b4b"/>
+                    <!-- Brillo de ojo derecho -->
+                    <circle cx="65.5" cy="46" r="1.5" fill="#ffffff"/>
+                    <!-- Chapitas/Mejillas rosadas -->
+                    <ellipse cx="28" cy="58" rx="5" ry="3" fill="#f472b6" opacity="0.7"/>
+                    <ellipse cx="72" cy="58" rx="5" ry="3" fill="#f472b6" opacity="0.7"/>
+                    <!-- Nariz -->
+                    <polygon points="48,56 52,56 50,59" fill="#db2777"/>
+                    <!-- Boca feliz -->
+                    <path d="M 45 61 Q 48 64 50 61 Q 52 64 55 61" fill="none" stroke="#1e1b4b" stroke-width="2.5" stroke-linecap="round"/>
+                    <!-- Bigotes izquierdos -->
+                    <line x1="18" y1="56" x2="3" y2="54" stroke="#e9d5ff" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="18" y1="62" x2="1" y2="64" stroke="#e9d5ff" stroke-width="2" stroke-linecap="round"/>
+                    <!-- Bigotes derechos -->
+                    <line x1="82" y1="56" x2="97" y2="54" stroke="#e9d5ff" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="82" y1="62" x2="99" y2="64" stroke="#e9d5ff" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </g>
+        </defs>
+    </svg>
+
+    <!-- HEADER -->
+    <header class="w-full max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 mb-4">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 glass-panel rounded-2xl flex items-center justify-center border-purple-500/50 shadow-lg relative">
+                <svg class="w-10 h-10 symbol-appear" viewBox="0 0 100 100">
+                    <use href="#svg-face"></use>
+                </svg>
+                <div class="absolute -top-1 -right-1 w-4 h-4 bg-pink-500 rounded-full animate-ping opacity-75"></div>
+                <div class="absolute -top-1 -right-1 w-4 h-4 bg-pink-500 rounded-full"></div>
+            </div>
+            <div>
+                <h1 class="text-3xl md:text-4xl font-bold title-font tracking-wide bg-gradient-to-r from-pink-400 via-purple-300 to-indigo-300 bg-clip-text text-transparent flex items-center gap-2">
+                    Michi-Gato <span class="text-sm px-2 py-0.5 bg-purple-900/60 rounded-full text-pink-300 border border-pink-500/30">v1.1</span>
+                </h1>
+                <p class="text-xs md:text-sm text-purple-300">¡El clásico juego con patitas y caritas!</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Botón de Silenciar Sonido -->
+            <button id="btn-sound" onclick="toggleMute()" class="w-10 h-10 rounded-xl glass-panel glass-btn flex items-center justify-center text-purple-200" title="Silenciar/Activar Sonido">
+                <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+            </button>
+            <!-- Botón de Tutorial/Info -->
+            <button onclick="openRulesModal()" class="w-10 h-10 rounded-xl glass-panel glass-btn flex items-center justify-center text-purple-200" title="Ver Reglas">
+                <i class="fa-solid fa-circle-question"></i>
+            </button>
+            <!-- Botón Reiniciar Todo -->
+            <button onclick="resetAllScores()" class="px-3 py-2 text-xs font-semibold rounded-xl glass-panel glass-btn flex items-center gap-1.5 text-pink-300" title="Reiniciar estadísticas">
+                <i class="fa-solid fa-rotate"></i> Reiniciar Marcador
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <main class="w-full max-w-4xl mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start my-2">
+        
+        <!-- PANEL LATERAL DE SELECCIÓN Y CONTROLES (4 Columnas) -->
+        <section class="lg:col-span-5 flex flex-col gap-4 w-full h-full">
+            
+            <!-- TARJETA CONFIGURACIÓN DE JUEGO -->
+            <div class="glass-panel rounded-3xl p-5 md:p-6 shadow-2xl relative overflow-hidden flex-1">
+                <div class="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-2xl pointer-events-none"></div>
+                
+                <h2 class="text-xl font-bold title-font text-pink-300 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-paw"></i> Configuración de Juego
+                </h2>
+
+                <!-- Selector de Símbolo -->
+                <div class="mb-5">
+                    <label class="block text-xs font-semibold text-purple-300 uppercase tracking-wider mb-2">Tu Símbolo Preferido</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <!-- Botón Elegir Patita (Taches) -->
+                        <button id="choose-X" onclick="selectSymbol('X')" class="flex flex-col items-center gap-2 p-3 rounded-2xl border-2 transition-all duration-300 bg-purple-950/40 border-pink-500/60 shadow-lg shadow-pink-500/10 scale-[1.03]">
+                            <div class="w-16 h-16 flex items-center justify-center">
+                                <svg class="w-14 h-14" viewBox="0 0 100 100">
+                                    <use href="#svg-paw"></use>
+                                </svg>
+                            </div>
+                            <span class="text-xs font-bold text-pink-300 tracking-wide">Patitas (X)</span>
+                        </button>
+
+                        <!-- Botón Elegir Carita (Círculos) -->
+                        <button id="choose-O" onclick="selectSymbol('O')" class="flex flex-col items-center gap-2 p-3 rounded-2xl border-2 transition-all duration-300 bg-purple-950/10 border-purple-800/40 opacity-70">
+                            <div class="w-16 h-16 flex items-center justify-center">
+                                <svg class="w-14 h-14" viewBox="0 0 100 100">
+                                    <use href="#svg-face"></use>
+                                </svg>
+                            </div>
+                            <span class="text-xs font-bold text-purple-200 tracking-wide">Caritas (O)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Selector de Dificultad -->
+                <div class="mb-5">
+                    <label class="block text-xs font-semibold text-purple-300 uppercase tracking-wider mb-2">Nivel del Michi-Rival</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="diff-easy" onclick="setDifficulty('easy')" class="py-2 text-xs font-bold rounded-xl border transition-all bg-purple-900/30 border-purple-700/50 hover:bg-purple-800/50">
+                            Fácil
+                        </button>
+                        <button id="diff-medium" onclick="setDifficulty('medium')" class="py-2 text-xs font-bold rounded-xl border transition-all bg-purple-500/30 border-purple-400 text-white shadow-lg shadow-purple-500/20">
+                            Medio
+                        </button>
+                        <button id="diff-impossible" onclick="setDifficulty('impossible')" class="py-2 text-xs font-bold rounded-xl border transition-all bg-purple-900/30 border-purple-700/50 hover:bg-purple-800/50 text-pink-300">
+                            Imposible
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Selector de Quién Empieza -->
+                <div class="mb-4">
+                    <label class="block text-xs font-semibold text-purple-300 uppercase tracking-wider mb-2">Orden de Turno</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button id="turn-player" onclick="setStartingTurn('player')" class="py-2 text-xs font-bold rounded-xl border transition-all bg-purple-500/30 border-purple-400 text-white">
+                            Yo empiezo
+                        </button>
+                        <button id="turn-ai" onclick="setStartingTurn('ai')" class="py-2 text-xs font-bold rounded-xl border transition-all bg-purple-900/30 border-purple-700/50">
+                            Michi empieza
+                        </button>
+                    </div>
+                </div>
+
+                <div class="text-[11px] text-purple-400 bg-purple-950/50 p-2.5 rounded-lg border border-purple-900/40">
+                    <i class="fa-solid fa-info-circle text-pink-400 mr-1"></i> Puedes cambiar de configuración en cualquier momento. Al iniciar una nueva partida se aplicarán los cambios.
+                </div>
+            </div>
+
+            <!-- TABLERO DE PUNTUACIONES -->
+            <div class="glass-panel rounded-3xl p-5 shadow-xl">
+                <h3 class="text-xs font-semibold text-purple-300 uppercase tracking-wider mb-3 text-center">Tabla de Clasificación</h3>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-indigo-950/40 p-2.5 rounded-2xl border border-indigo-500/20">
+                        <p class="text-[10px] text-indigo-300 font-semibold uppercase">Humano</p>
+                        <p id="score-player" class="text-2xl font-bold title-font text-white mt-1">0</p>
+                    </div>
+                    <div class="bg-pink-950/40 p-2.5 rounded-2xl border border-pink-500/20">
+                        <p class="text-[10px] text-pink-300 font-semibold uppercase">Michi-IA</p>
+                        <p id="score-ai" class="text-2xl font-bold title-font text-white mt-1">0</p>
+                    </div>
+                    <div class="bg-purple-950/40 p-2.5 rounded-2xl border border-purple-500/20">
+                        <p class="text-[10px] text-purple-300 font-semibold uppercase">Empates</p>
+                        <p id="score-ties" class="text-2xl font-bold title-font text-white mt-1">0</p>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- TABLERO DE JUEGO (7 Columnas) -->
+        <section class="lg:col-span-7 flex flex-col items-center justify-center gap-4 w-full">
+            
+            <!-- MARQUEE/BANNER DE ESTADO DE JUEGO -->
+            <div class="w-full glass-panel rounded-2xl py-3 px-4 flex items-center justify-between text-sm shadow-md border-purple-500/20">
+                <div class="flex items-center gap-2">
+                    <!-- Icono dinámico de turno -->
+                    <span class="flex h-3.5 w-3.5 relative">
+                        <span id="turn-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
+                        <span id="turn-indicator" class="relative inline-flex rounded-full h-3.5 w-3.5 bg-pink-500"></span>
+                    </span>
+                    <span id="status-message" class="font-semibold text-purple-100">¡Tu turno! Haz tu jugada.</span>
+                </div>
+                <!-- Mini visualizador del símbolo actual -->
+                <div class="flex items-center gap-1.5 bg-purple-950/60 py-1 px-2.5 rounded-full border border-purple-800/50 text-xs">
+                    <span class="text-[10px] text-purple-400">Jugando con:</span>
+                    <div class="w-4 h-4 flex items-center justify-center">
+                        <svg class="w-4 h-4" viewBox="0 0 100 100">
+                            <use id="mini-symbol-view" href="#svg-paw"></use>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTENEDOR DEL TABLERO DEL GATO -->
+            <div class="relative w-full aspect-square max-w-[420px] mx-auto glass-panel rounded-[2rem] p-4 shadow-2xl flex flex-col justify-between border-purple-500/30">
+                
+                <!-- Las 9 casillas -->
+                <div id="board-grid" class="grid grid-cols-3 grid-rows-3 gap-3 w-full h-full">
+                    <!-- Casilla 0 -->
+                    <button onclick="makeMove(0)" id="cell-0" class="grid-cell rounded-2xl flex items-center justify-center p-3 relative" aria-label="Casilla 1">
+                    </button>
+                    <!-- Casilla 1 -->
+                    <button onclick="makeMove(1)" id="cell-1" class="grid-cell rounded-2xl flex items-center justify-center p-3 relative" aria-label="Casilla 2">
+                    </button>
+                    <!-- Casilla 2 -->
+                    <button onclick="makeMove(2)" id="cell-2" class="grid-cell rounded-2xl flex items-center justify-center p-3 relative" aria-label="Casilla 3">
+                    </button>
+                    <!-- Casilla 3 -->
+                    <button onclick="makeMove(3)" id="cell-3" class="grid-cell rounded-2xl flex items-center justify-center p-3 relative" aria-label="Casilla 4">
+                    </button>
+                    <!-- Casilla 4 -->
+                    <button onclick="makeMove(4)" id="cell-4" class="grid-cell rounded-2xl flex items-center justify-center p-3 relative" aria-label="Casilla 5">
+                    </button>
+                    <!-- Casilla 5 -->
+                    <button onclick="makeMove(5)" id="cell-5" class="grid-cell rounded-2xl flex items-center justify-center p-3 relative" aria-label="Casilla 6">
+                    </button>
+                    <!-- Casilla 6 -->
+                    <button onclick="makeMove(6)" id="cell-6" class="grid-cell rounded-2xl flex items-center justify-center p-3 relative" aria-label="Casilla 7">
+                    </button>
+                    <!-- Casilla 7 -->
+                    <button onclick="makeMove(7)" id="cell-7" class="grid-cell rounded-2xl flex items-center justify-center p-3 relative" aria-label="Casilla 8">
+                    </button>
+                    <!-- Casilla 8 -->
+                    <button onclick="makeMove(8)" id="cell-8" class="grid-cell rounded-2xl flex items-center justify-center p-3 relative" aria-label="Casilla 9">
+                    </button>
+                </div>
+
+                <!-- Capa para el "Michi pensando..." -->
+                <div id="thinking-overlay" class="absolute inset-0 bg-purple-950/70 backdrop-blur-[2px] rounded-[2rem] flex flex-col items-center justify-center gap-3 transition-all duration-300 opacity-0 pointer-events-none">
+                    <div class="relative w-16 h-16 flex items-center justify-center">
+                        <div class="absolute inset-0 border-4 border-t-pink-500 border-r-transparent border-b-transparent border-l-transparent rounded-full animate-spin"></div>
+                        <svg class="w-10 h-10 animate-bounce" viewBox="0 0 100 100">
+                            <use href="#svg-face"></use>
+                        </svg>
+                    </div>
+                    <p class="text-sm font-semibold tracking-wide text-pink-300 title-font animate-pulse">Michi-IA está pensando...</p>
+                </div>
+            </div>
+
+            <!-- CONTROLES ADICIONALES DE PARTIDA -->
+            <div class="w-full flex items-center justify-between gap-4 max-w-[420px]">
+                <button onclick="startNewGame()" class="flex-1 py-3 px-5 rounded-2xl glass-panel glass-btn flex items-center justify-center gap-2 font-bold title-font text-white shadow-lg bg-pink-600/20 border-pink-500/50">
+                    <i class="fa-solid fa-play text-pink-400"></i> Nueva Partida
+                </button>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- MODAL DE NOTIFICACIÓN DE FIN DE JUEGO -->
+    <div id="game-modal" class="fixed inset-0 z-50 bg-indigo-950/80 backdrop-blur-md flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="glass-panel w-full max-w-sm rounded-[2rem] p-6 text-center border-purple-500/40 shadow-2xl transform scale-90 transition-all duration-300" id="modal-content">
+            <!-- Icono Decorativo -->
+            <div class="w-24 h-24 mx-auto mb-4 relative flex items-center justify-center">
+                <!-- Efecto de ondas del fondo -->
+                <div class="absolute inset-0 bg-purple-500/20 rounded-full animate-ping opacity-50"></div>
+                <!-- Símbolo ganador interactivo -->
+                <div class="w-20 h-20 bg-purple-900/60 rounded-full border-2 border-purple-500/50 flex items-center justify-center relative z-10 shadow-inner">
+                    <svg class="w-16 h-16" viewBox="0 0 100 100" id="modal-symbol">
+                        <use href="#svg-paw"></use>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Título del resultado -->
+            <h3 id="modal-title" class="text-2xl font-bold title-font text-white mb-2">¡Victoria Adorable!</h3>
+            <!-- Mensaje detallado -->
+            <p id="modal-desc" class="text-sm text-purple-300 mb-6">Lograste vencer a la Inteligencia Artificial del Michi.</p>
+
+            <!-- Acciones -->
+            <div class="flex flex-col gap-2">
+                <button onclick="closeModalAndStart()" class="w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 text-white font-bold tracking-wide shadow-lg shadow-pink-500/30 hover:opacity-90 active:scale-95 transition-all">
+                    ¡Jugar Otra Vez!
+                </button>
+                <button onclick="closeModalOnly()" class="w-full py-2.5 rounded-xl bg-purple-950/60 border border-purple-800/60 text-xs text-purple-300 hover:bg-purple-900/50 transition-all">
+                    Ver Tablero
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE REGLAS / INFO -->
+    <div id="rules-modal" class="fixed inset-0 z-50 bg-indigo-950/80 backdrop-blur-md flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="glass-panel w-full max-w-md rounded-[2rem] p-6 border-purple-500/40 shadow-2xl relative">
+            <button onclick="closeRulesModal()" class="absolute top-4 right-4 text-purple-400 hover:text-white transition-all">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            
+            <h3 class="text-xl font-bold title-font text-pink-300 mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-circle-question"></i> Reglas & Detalles
+            </h3>
+
+            <div class="space-y-3 text-sm text-purple-200">
+                <p>¡Bienvenido a <strong>Michi-Gato</strong>! Esta es una adorable versión tematizada del juego clásico "Tres en línea" (Tictactoe, Gato, o Vieja).</p>
+                
+                <div class="bg-purple-950/50 p-3 rounded-xl border border-purple-900/50">
+                    <h4 class="font-bold text-pink-200 text-xs uppercase mb-1">Simbolismo Michi:</h4>
+                    <ul class="list-disc pl-4 space-y-1 text-xs">
+                        <li><strong>Taches (X):</strong> Representados por una rosada <span class="text-pink-300 font-bold">Patita de Gato</span>.</li>
+                        <li><strong>Círculos (O):</strong> Representados por una dulce <span class="text-purple-300 font-bold">Carita de Gato</span>.</li>
+                    </ul>
+                </div>
+
+                <div class="space-y-2 text-xs">
+                    <p class="font-bold text-purple-300">Niveles de Dificultad de la IA:</p>
+                    <ul class="space-y-1">
+                        <li><strong>🐱 Fácil:</strong> La IA comete errores y juega de manera perezosa y divertida.</li>
+                        <li><strong>🐯 Medio:</strong> La IA bloqueará tus victorias e intentará ganar si tiene oportunidad.</li>
+                        <li><strong>🦁 Imposible:</strong> Utiliza el algoritmo de árbol completo (Minimax). ¡Es perfecta y nunca comete errores!</li>
+                    </ul>
+                </div>
+
+                <div class="bg-pink-950/20 p-2.5 rounded-lg border border-pink-500/20 text-xs flex gap-2 items-center">
+                    <i class="fa-solid fa-wand-magic-sparkles text-pink-400"></i>
+                    <span>La aplicación emite adorables sonidos de maullidos utilizando el oscilador del navegador.</span>
+                </div>
+            </div>
+
+            <button onclick="closeRulesModal()" class="w-full mt-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold transition-all">
+                Entendido, ¡A Jugar!
+            </button>
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="w-full text-center py-4 text-xs text-purple-400 mt-4 border-t border-purple-950">
+        Hecho con <i class="fa-solid fa-heart text-pink-500 animate-pulse"></i> para los amantes de los michis. © 2026 Michi-Gato Inc.
+    </footer>
+
+    <script>
+        // CONFIGURACIÓN DE AUDIO SINTETIZADO (Web Audio API)
+        let isMuted = false;
+        let audioCtx = null;
+
+        // Inicializar contexto de audio en la primera interacción (evita bloqueos de seguridad del navegador)
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        // Función para reproducir un tierno maullido sintético
+        function playMeow(pitchType) {
+            if (isMuted) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            // Reanudar si está suspendido
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            // Sonido dulce y suave usando onda triangular
+            osc.type = 'triangle';
+
+            let duration = 0.25;
+            let startFreq = 440;
+            let endFreq = 650;
+
+            if (pitchType === 'click') {
+                startFreq = 500;
+                endFreq = 620;
+                duration = 0.12;
+            } else if (pitchType === 'win') {
+                startFreq = 400;
+                endFreq = 880;
+                duration = 0.4;
+            } else if (pitchType === 'lose') {
+                startFreq = 350;
+                endFreq = 200;
+                duration = 0.5;
+            } else if (pitchType === 'tie') {
+                startFreq = 440;
+                endFreq = 440;
+                duration = 0.3;
+            }
+
+            const now = audioCtx.currentTime;
+            
+            // Frecuencia deslizante tipo maullido: empieza bajo y sube rápido
+            osc.frequency.setValueAtTime(startFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration * 0.7);
+            
+            // Control de volumen / envolvente
+            gain.gain.setValueAtTime(0.01, now);
+            gain.gain.linearRampToValueAtTime(0.15, now + 0.05); // Ataque rápido
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration); // Caída
+
+            osc.start(now);
+            osc.stop(now + duration);
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            const icon = document.getElementById('sound-icon');
+            if (isMuted) {
+                icon.className = 'fa-solid fa-volume-xmark';
+                icon.classList.add('text-pink-500');
+            } else {
+                icon.className = 'fa-solid fa-volume-high';
+                icon.classList.remove('text-pink-500');
+                playMeow('click');
+            }
+        }
+
+        // VARIABLES DEL JUEGO
+        let board = Array(9).fill(null); // Tablero de 9 casillas ('X', 'O', o null)
+        let playerSymbol = 'X';          // Símbolo del usuario: 'X' (Patita) o 'O' (Carita)
+        let aiSymbol = 'O';              // Símbolo del Michi Rival
+        let difficulty = 'medium';       // 'easy', 'medium', 'impossible'
+        let startingTurn = 'player';     // Quién inicia: 'player' o 'ai'
+        let currentTurn = 'player';      // Quién tiene el turno actual: 'player' o 'ai'
+        let isGameActive = true;         // Control de fin de juego
+        let winLine = null;              // Almacena los 3 índices ganadores para colorear
+        
+        // Puntuaciones
+        let scores = {
+            player: 0,
+            ai: 0,
+            ties: 0
+        };
+
+        // Guardar/Cargar del localStorage para que no se pierdan las puntuaciones
+        function loadScores() {
+            const saved = localStorage.getItem('michi_gato_scores');
+            if (saved) {
+                scores = JSON.parse(saved);
+                updateScoresUI();
+            }
+        }
+
+        function saveScores() {
+            localStorage.setItem('michi_gato_scores', JSON.stringify(scores));
+            updateScoresUI();
+        }
+
+        function updateScoresUI() {
+            document.getElementById('score-player').innerText = scores.player;
+            document.getElementById('score-ai').innerText = scores.ai;
+            document.getElementById('score-ties').innerText = scores.ties;
+        }
+
+        function resetAllScores() {
+            playMeow('click');
+            scores = { player: 0, ai: 0, ties: 0 };
+            saveScores();
+            startNewGame();
+        }
+
+        // CAMBIOS DE CONFIGURACIÓN
+        function selectSymbol(symbol) {
+            playMeow('click');
+            if (playerSymbol === symbol) return;
+
+            playerSymbol = symbol;
+            aiSymbol = symbol === 'X' ? 'O' : 'X';
+
+            // Actualizar apariencia de los botones de selección
+            const btnX = document.getElementById('choose-X');
+            const btnO = document.getElementById('choose-O');
+
+            if (symbol === 'X') {
+                btnX.className = "flex flex-col items-center gap-2 p-3 rounded-2xl border-2 transition-all duration-300 bg-purple-950/40 border-pink-500/60 shadow-lg shadow-pink-500/10 scale-[1.03]";
+                btnO.className = "flex flex-col items-center gap-2 p-3 rounded-2xl border-2 transition-all duration-300 bg-purple-950/10 border-purple-800/40 opacity-70";
+            } else {
+                btnO.className = "flex flex-col items-center gap-2 p-3 rounded-2xl border-2 transition-all duration-300 bg-purple-950/40 border-pink-500/60 shadow-lg shadow-pink-500/10 scale-[1.03]";
+                btnX.className = "flex flex-col items-center gap-2 p-3 rounded-2xl border-2 transition-all duration-300 bg-purple-950/10 border-purple-800/40 opacity-70";
+            }
+
+            // Actualizar mini indicador
+            document.getElementById('mini-symbol-view').setAttribute('href', symbol === 'X' ? '#svg-paw' : '#svg-face');
+
+            startNewGame();
+        }
+
+        function setDifficulty(level) {
+            playMeow('click');
+            difficulty = level;
+
+            const btnEasy = document.getElementById('diff-easy');
+            const btnMedium = document.getElementById('diff-medium');
+            const btnImpossible = document.getElementById('diff-impossible');
+
+            // Resetear estilos
+            [btnEasy, btnMedium, btnImpossible].forEach(btn => {
+                btn.className = "py-2 text-xs font-bold rounded-xl border transition-all bg-purple-900/30 border-purple-700/50 hover:bg-purple-800/50";
+            });
+
+            // Aplicar estilo activo
+            if (level === 'easy') {
+                btnEasy.className = "py-2 text-xs font-bold rounded-xl border transition-all bg-purple-500/30 border-purple-400 text-white shadow-lg shadow-purple-500/20";
+            } else if (level === 'medium') {
+                btnMedium.className = "py-2 text-xs font-bold rounded-xl border transition-all bg-purple-500/30 border-purple-400 text-white shadow-lg shadow-purple-500/20";
+            } else {
+                btnImpossible.className = "py-2 text-xs font-bold rounded-xl border transition-all bg-pink-600/30 border-pink-400 text-pink-200 shadow-lg shadow-pink-500/20";
+            }
+
+            startNewGame();
+        }
+
+        function setStartingTurn(turn) {
+            playMeow('click');
+            startingTurn = turn;
+
+            const btnPlayer = document.getElementById('turn-player');
+            const btnAi = document.getElementById('turn-ai');
+
+            if (turn === 'player') {
+                btnPlayer.className = "py-2 text-xs font-bold rounded-xl border transition-all bg-purple-500/30 border-purple-400 text-white";
+                btnAi.className = "py-2 text-xs font-bold rounded-xl border transition-all bg-purple-900/30 border-purple-700/50 hover:bg-purple-800/50";
+            } else {
+                btnAi.className = "py-2 text-xs font-bold rounded-xl border transition-all bg-purple-500/30 border-purple-400 text-white";
+                btnPlayer.className = "py-2 text-xs font-bold rounded-xl border transition-all bg-purple-900/30 border-purple-700/50 hover:bg-purple-800/50";
+            }
+
+            startNewGame();
+        }
+
+        // INICIO Y CONTROL DEL JUEGO
+        function startNewGame() {
+            board = Array(9).fill(null);
+            isGameActive = true;
+            winLine = null;
+            currentTurn = startingTurn;
+
+            // Limpiar visualmente el tablero
+            for (let i = 0; i < 9; i++) {
+                const cell = document.getElementById(`cell-${i}`);
+                cell.innerHTML = "";
+                cell.classList.remove('win-glow');
+            }
+
+            updateStatusBanner();
+
+            // Si es turno de la IA, hace su jugada con retraso sutil
+            if (currentTurn === 'ai') {
+                triggerAIMove();
+            }
+        }
+
+        function updateStatusBanner() {
+            const bannerMessage = document.getElementById('status-message');
+            const indicator = document.getElementById('turn-indicator');
+            const ping = document.getElementById('turn-ping');
+
+            if (!isGameActive) {
+                ping.classList.add('hidden');
+                indicator.className = "relative inline-flex rounded-full h-3.5 w-3.5 bg-purple-600";
+                return;
+            }
+
+            if (currentTurn === 'player') {
+                bannerMessage.innerText = "¡Tu turno! Haz tu jugada.";
+                indicator.className = "relative inline-flex rounded-full h-3.5 w-3.5 bg-pink-500";
+                ping.classList.remove('hidden');
+                ping.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75";
+            } else {
+                bannerMessage.innerText = "Michi-IA está tramando su jugada...";
+                indicator.className = "relative inline-flex rounded-full h-3.5 w-3.5 bg-purple-400";
+                ping.classList.remove('hidden');
+                ping.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75";
+            }
+        }
+
+        // Jugador hace movimiento manual
+        function makeMove(cellIndex) {
+            // Verificar si la casilla está vacía y es turno del jugador
+            if (board[cellIndex] !== null || !isGameActive || currentTurn !== 'player') return;
+
+            // Registrar movimiento
+            board[cellIndex] = playerSymbol;
+            renderSymbol(cellIndex, playerSymbol);
+            playMeow('click');
+
+            // Verificar si el jugador ganó o empató
+            if (checkWinner(board, playerSymbol)) {
+                endGame('player');
+                return;
+            }
+
+            if (board.every(cell => cell !== null)) {
+                endGame('tie');
+                return;
+            }
+
+            // Cambiar turno a la IA
+            currentTurn = 'ai';
+            updateStatusBanner();
+            triggerAIMove();
+        }
+
+        // Renderizar dinámicamente el SVG adentro de una celda
+        function renderSymbol(cellIndex, symbol) {
+            const cell = document.getElementById(`cell-${cellIndex}`);
+            const svgId = symbol === 'X' ? '#svg-paw' : '#svg-face';
+            
+            cell.innerHTML = `
+                <div class="w-full h-full p-2 flex items-center justify-center symbol-appear">
+                    <svg class="w-11/12 h-11/12" viewBox="0 0 100 100">
+                        <use href="${svgId}"></use>
+                    </svg>
+                </div>
+            `;
+        }
+
+        // DISPARAR EL TURNO DEL MICHI-RIVAL (IA)
+        function triggerAIMove() {
+            if (!isGameActive) return;
+
+            const thinkingOverlay = document.getElementById('thinking-overlay');
+            // Mostrar sutil pantalla de "pensando..."
+            thinkingOverlay.classList.remove('opacity-0', 'pointer-events-none');
+
+            // Dar un delay de 600ms a 1000ms según el nivel para simular un proceso humano
+            const thinkingTime = difficulty === 'easy' ? 450 : (difficulty === 'medium' ? 700 : 900);
+
+            setTimeout(() => {
+                if (!isGameActive) {
+                    thinkingOverlay.classList.add('opacity-0', 'pointer-events-none');
+                    return;
+                }
+
+                const aiMove = getAIMove();
+                board[aiMove] = aiSymbol;
+                renderSymbol(aiMove, aiSymbol);
+                playMeow('click');
+
+                thinkingOverlay.classList.add('opacity-0', 'pointer-events-none');
+
+                if (checkWinner(board, aiSymbol)) {
+                    endGame('ai');
+                    return;
+                }
+
+                if (board.every(cell => cell !== null)) {
+                    endGame('tie');
+                    return;
+                }
+
+                // Devolver el turno al jugador
+                currentTurn = 'player';
+                updateStatusBanner();
+            }, thinkingTime);
+        }
+
+        // OBTENER LA DECISIÓN DE LA IA
+        function getAIMove() {
+            const availableMoves = getEmptyIndices(board);
+
+            // 1. Dificultad Fácil: Siempre hace movimientos aleatorios
+            if (difficulty === 'easy') {
+                return availableMoves[Math.floor(Math.random() * availableMoves.length)];
+            }
+
+            // 2. Dificultad Media: 60% Minimax (Inteligente), 40% Aleatorio (para darle balance humano)
+            if (difficulty === 'medium') {
+                if (Math.random() > 0.6) {
+                    return availableMoves[Math.floor(Math.random() * availableMoves.length)];
+                }
+                // Si entra al 60%, usa la mejor jugada (Minimax)
+            }
+
+            // 3. Dificultad Imposible: Aplica el algoritmo Minimax impecablemente
+            let bestScore = -Infinity;
+            let bestMove = null;
+
+            for (let i = 0; i < board.length; i++) {
+                if (board[i] === null) {
+                    board[i] = aiSymbol;
+                    let score = minimax(board, 0, false);
+                    board[i] = null; // revertir
+                    
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestMove = i;
+                    }
+                }
+            }
+            return bestMove;
+        }
+
+        // Algoritmo Minimax para invencibilidad
+        function minimax(tempBoard, depth, isMaximizing) {
+            // Caso Base: evaluar estados terminales
+            if (checkWinner(tempBoard, aiSymbol)) return 10 - depth;
+            if (checkWinner(tempBoard, playerSymbol)) return depth - 10;
+            if (getEmptyIndices(tempBoard).length === 0) return 0;
+
+            if (isMaximizing) {
+                let bestScore = -Infinity;
+                for (let i = 0; i < tempBoard.length; i++) {
+                    if (tempBoard[i] === null) {
+                        tempBoard[i] = aiSymbol;
+                        let score = minimax(tempBoard, depth + 1, false);
+                        tempBoard[i] = null;
+                        bestScore = Math.max(score, bestScore);
+                    }
+                }
+                return bestScore;
+            } else {
+                let bestScore = Infinity;
+                for (let i = 0; i < tempBoard.length; i++) {
+                    if (tempBoard[i] === null) {
+                        tempBoard[i] = playerSymbol;
+                        let score = minimax(tempBoard, depth + 1, true);
+                        tempBoard[i] = null;
+                        bestScore = Math.min(score, bestScore);
+                    }
+                }
+                return bestScore;
+            }
+        }
+
+        // Helper para obtener índices vacíos
+        function getEmptyIndices(currentBoard) {
+            const indices = [];
+            for (let i = 0; i < currentBoard.length; i++) {
+                if (currentBoard[i] === null) indices.push(i);
+            }
+            return indices;
+        }
+
+        // VERIFICAR GANADORES
+        const WINNING_COMBINATIONS = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // Filas
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columnas
+            [0, 4, 8], [2, 4, 6]             // Diagonales
+        ];
+
+        function checkWinner(currentBoard, symbol) {
+            for (let combination of WINNING_COMBINATIONS) {
+                if (combination.every(index => currentBoard[index] === symbol)) {
+                    winLine = combination; // Guardar la línea ganadora para colorear
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // FINALIZAR JUEGO
+        function endGame(result) {
+            isGameActive = false;
+            updateStatusBanner();
+
+            const modal = document.getElementById('game-modal');
+            const modalContent = document.getElementById('modal-content');
+            const modalTitle = document.getElementById('modal-title');
+            const modalDesc = document.getElementById('modal-desc');
+            const modalSymbol = document.getElementById('modal-symbol');
+
+            if (result === 'player') {
+                // Jugador Ganó
+                scores.player++;
+                saveScores();
+                playMeow('win');
+                
+                modalTitle.innerText = "¡Ganaste, Humano!";
+                modalDesc.innerText = "¡Asombroso! Lograste derrotar al Michi-Rival. ¡Mereces un premio de atún!";
+                modalSymbol.setAttribute('href', playerSymbol === 'X' ? '#svg-paw' : '#svg-face');
+                
+                // Resaltar celdas ganadoras
+                highlightWinningCells();
+            } else if (result === 'ai') {
+                // IA Ganó
+                scores.ai++;
+                saveScores();
+                playMeow('lose');
+
+                modalTitle.innerText = "¡Ganó el Michi!";
+                modalDesc.innerText = "¡Miau! El Michi-Rival te ha superado esta vez. ¡Sigue intentándolo!";
+                modalSymbol.setAttribute('href', aiSymbol === 'X' ? '#svg-paw' : '#svg-face');
+
+                highlightWinningCells();
+            } else {
+                // Empate
+                scores.ties++;
+                saveScores();
+                playMeow('tie');
+
+                modalTitle.innerText = "¡Es un Empate!";
+                modalDesc.innerText = "Ambos michis defendieron bien su territorio. ¡Nadie se queda con el plato!";
+                modalSymbol.setAttribute('href', '#svg-face'); // Usa carita neutral por defecto
+            }
+
+            // Mostrar Modal con retardo para ver el tablero primero
+            setTimeout(() => {
+                modal.classList.remove('opacity-0', 'pointer-events-none');
+                modalContent.classList.remove('scale-90');
+                modalContent.classList.add('scale-100');
+            }, 850);
+        }
+
+        function highlightWinningCells() {
+            if (winLine) {
+                winLine.forEach(index => {
+                    document.getElementById(`cell-${index}`).classList.add('win-glow');
+                });
+            }
+        }
+
+        // MANEJO DE VENTANAS MODALES
+        function closeModalAndStart() {
+            closeModalOnly();
+            startNewGame();
+        }
+
+        function closeModalOnly() {
+            const modal = document.getElementById('game-modal');
+            const modalContent = document.getElementById('modal-content');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            modalContent.classList.remove('scale-100');
+            modalContent.classList.add('scale-90');
+        }
+
+        function openRulesModal() {
+            playMeow('click');
+            const rulesModal = document.getElementById('rules-modal');
+            rulesModal.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeRulesModal() {
+            const rulesModal = document.getElementById('rules-modal');
+            rulesModal.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        // AL CARGAR LA PÁGINA
+        window.onload = function() {
+            loadScores();
+            startNewGame();
+        }
+    </script>
+</body>
+</html>
